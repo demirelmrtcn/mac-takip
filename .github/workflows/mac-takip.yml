@@ -9,13 +9,28 @@ on:
         description: "Maçları listele ve deneme mesajı gönder"
         type: boolean
         default: false
+      basla:
+        description: "Bu ana dek bekle (UTC, ör. 2026-11-30T16:00:00Z); boşsa hemen başlar"
+        default: ""
 permissions:
   contents: read
   actions: write       # yalnız aşağıdaki 'uyanık tut' adımı için
 concurrency:           # aynı anda tek izleyici; bekleyen iş, biten işin durumunu okuyup çıkar
   group: mac-takip
 jobs:
+  bekle:               # elle erken başlatılırsa: ayrı iş, kendi süre sınırıyla bekler
+    if: inputs.basla != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - env:
+          BASLA: ${{ inputs.basla }}
+        run: |
+          HEDEF=$(date -u -d "$BASLA" +%s)
+          while [ "$(date -u +%s)" -lt "$HEDEF" ]; do sleep 30; done
   takip:
+    needs: bekle
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 345
     steps:
