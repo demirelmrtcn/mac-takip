@@ -78,6 +78,18 @@ with tempfile.TemporaryDirectory() as k:
     g = kos([(-999, olay("post", "STATUS_POSTPONED"))], BAS + timedelta(minutes=1), d("i"))
     assert len(g) == 1 and "ertelendi" in g[0], g
 
+# kaçan penaltı: Süper Lig'de çift kayıt (atan + kaleci), Avrupa'da yalnız "saved" (atan)
+def pn(tur, takim, dk="54'", p=2):
+    return {"type": {"type": tur}, "clock": {"displayValue": dk}, "period": {"number": p}, "team": {"displayName": takim}}
+
+
+cift = {"keyEvents": [pn("penalty---missed", "A"), pn("penalty---saved", "B")]}
+assert [o["team"]["displayName"] for o in t.kacanlar(cift, "tur.1")] == ["A"] == \
+    [o["team"]["displayName"] for o in t.kacanlar(cift, "uefa.europa")]
+assert len(t.kacanlar({"keyEvents": [pn("penalty---saved", "Besiktas")]}, "uefa.europa")) == 1
+assert not t.kacanlar({"keyEvents": [pn("penalty---saved", "B")]}, "tur.1")
+assert not t.kacanlar({"keyEvents": [pn("penalty---saved", "B", "120'", 5)]}, "uefa.europa")
+
 # gece yarısını aşan maç ve hata/maç yok ayrımı
 try:
     t.maclar(BAS, lambda u: (_ for _ in ()).throw(OSError()))

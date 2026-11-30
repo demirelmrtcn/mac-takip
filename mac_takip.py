@@ -95,13 +95,29 @@ def skor(m):
     return s + (f" (pen. {p[0]}–{p[1]})" if None not in p else "")
 
 
+def kacanlar(ozet, kod):
+    """Özet akışındaki kaçan penaltı olayları (seri penaltılar hariç). Süper Lig'de atan 'missed', kaleci 'saved' diye
+    iki kayıt gelir; Avrupa'da yalnız 'saved' vardır ve atan oyuncuyu gösterir."""
+    o_ = [o for o in ozet.get("keyEvents") or [] if o.get("team") and (o.get("period") or {}).get("number", 1) < 5]
+    kacti = [o for o in o_ if o["type"].get("type") == "penalty---missed"]
+    if kod != "tur.1":
+        anlar = {o["clock"]["displayValue"] for o in kacti}
+        kacti += [o for o in o_ if o["type"].get("type") == "penalty---saved" and o["clock"]["displayValue"] not in anlar]
+    return kacti
+
+
 def kacan_penaltilar(m, getir=al):
-    """Skor akışında yok, özet akışında var. [(dakika, takım, kişi)]; seri penaltılar hariç."""
+    """[(dakika, takım, kişi)]; skor akışında olmadığı için özetten okunur."""
     s = getir(f"{TABAN}/{m['kod']}/summary?event={m['id']}")
-    return [(o["clock"]["displayValue"], ADLAR.get(o["team"]["displayName"], o["team"]["displayName"]),
-             ((o.get("participants") or [{}])[0].get("athlete") or {}).get("displayName", ""))
-            for o in s.get("keyEvents") or []
-            if o["type"].get("type") == "penalty---missed" and (o.get("period") or {}).get("number", 1) < 5 and o.get("team")]
+    return [(o["clock"]["displayValue"], takim_adi(o["team"]), kisi(o)) for o in kacanlar(s, m["kod"])]
+
+
+def takim_adi(t):
+    return ADLAR.get(t["displayName"], t["displayName"])
+
+
+def kisi(o):
+    return ((o.get("participants") or [{}])[0].get("athlete") or {}).get("displayName", "")
 
 
 def mesajlar(m, gonderilen, kacan=()):
