@@ -1,0 +1,46 @@
+# Beşiktaş maç bildirimi: bilgisayar kapalıyken Telegram'a başlangıç ve sonuç. Kaynak: md-terminal/mac_takip.py
+name: mac-takip
+on:
+  schedule:            # GitHub gecikebilir/atlayabilir: sık başlar, maça 3 saat kalmışsa bekler, yoksa hemen çıkar
+    - cron: "23 8-22 * * *"
+  workflow_dispatch:
+    inputs:
+      deneme:
+        description: "Maçları listele ve deneme mesajı gönder"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: write       # yalnız aşağıdaki 'uyanık tut' adımı için
+concurrency:           # aynı anda tek izleyici; bekleyen iş, biten işin durumunu okuyup çıkar
+  group: mac-takip
+jobs:
+  takip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Uyanık tut   # açık repoda 60 gün hareketsizlik zamanlamayı durdurur
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/mac-takip.yml/enable"
+      - name: Sınama
+        run: python3 test_mac_takip.py > /dev/null
+      - uses: actions/cache/restore@v4
+        with:
+          path: durum.json
+          key: durum-${{ github.run_id }}
+          restore-keys: durum-
+      - name: Takip
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DENEME: ${{ inputs.deneme }}
+        run: |
+          if [ "$DENEME" = "true" ]; then python3 mac_takip.py --deneme; else python3 mac_takip.py durum.json; fi
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('durum.json') != ''
+        with:
+          path: durum.json
+          key: durum-${{ github.run_id }}-${{ github.run_attempt }}
